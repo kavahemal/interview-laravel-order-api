@@ -1,66 +1,177 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Order Management API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A small Order Management REST API built with **Laravel 11**, **PHP 8.2+**, **MySQL** and **Sanctum** token auth.
 
-## About Laravel
+Features: register/login, admin product management, customer product listing with search, orders with stock locking, a queued confirmation email, a signed payment webhook, a top-products report and auto-cancelling of unpaid orders.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Requirements
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- PHP 8.2+
+- MySQL
 
-## Learning Laravel
+## Setup
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+```bash
+git clone https://github.com/kavahemal/interview-laravel-order-api.git
+cd interview-laravel-order-api
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+composer install
+cp .env.example .env
+php artisan key:generate
+```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Create a MySQL database named `order_api` (or change `DB_*` in `.env`), then set the webhook secret in `.env`:
 
-## Laravel Sponsors
+```env
+PAYMENT_WEBHOOK_SECRET=any-long-random-string
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+Run migrations with demo data:
 
-### Premium Partners
+```bash
+php artisan migrate --seed
+```
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+## Run
 
-## Contributing
+Use three terminals:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+php artisan serve          # API at http://127.0.0.1:8000
+php artisan queue:work     # sends order confirmation emails
+php artisan schedule:work  # cancels pending orders older than 30 minutes
+```
 
-## Code of Conduct
+Emails use the `log` mailer, so they appear in `storage/logs/laravel.log`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Demo accounts
 
-## Security Vulnerabilities
+| Role | Email | Password |
+|---|---|---|
+| Admin | admin@example.com | password |
+| Customer | customer@example.com | password |
+| Customer | customer2@example.com | password |
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+The seeder also creates 20 products (2 inactive) and 3 orders per customer.
 
-## License
+## Tests
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+php artisan test
+```
+
+Tests use an in-memory SQLite database, so the MySQL data is not touched.
+
+---
+
+## API
+
+Base URL: `http://127.0.0.1:8000/api`
+
+Send `Accept: application/json` on every request. Protected routes need `Authorization: Bearer <token>` (the token comes from register/login).
+
+A Postman collection is included: **`postman_collection.json`**. Import it into Postman; login saves the token automatically.
+
+### Auth
+
+| Method | Endpoint | Auth | Body |
+|---|---|---|---|
+| POST | `/register` | - | `name`, `email`, `password`, `password_confirmation` |
+| POST | `/login` | - | `email`, `password` |
+| POST | `/logout` | Bearer | - |
+| GET | `/me` | Bearer | - |
+
+New users are always customers.
+
+### Products
+
+| Method | Endpoint | Auth | Notes |
+|---|---|---|---|
+| GET | `/products?search=&per_page=` | Bearer | Active products only, paginated, search by name or SKU |
+| GET | `/admin/products?search=&per_page=` | Admin | All products |
+| POST | `/admin/products` | Admin | `name`, `sku` (unique), `price`, `stock_quantity`, `status` (`active`/`inactive`, optional) |
+| PUT | `/admin/products/{id}` | Admin | Any of the fields above |
+| DELETE | `/admin/products/{id}` | Admin | Soft delete |
+
+### Orders (customer)
+
+| Method | Endpoint | Auth | Notes |
+|---|---|---|---|
+| POST | `/orders` | Customer | Place an order |
+| GET | `/orders` | Customer | My orders, paginated |
+| GET | `/orders/{id}` | Customer | Own orders only (403 otherwise) |
+
+```json
+{
+    "items": [
+        { "product_id": 1, "quantity": 2 },
+        { "product_id": 5, "quantity": 1 }
+    ]
+}
+```
+
+Stock is checked and reduced inside a database transaction with row locking. Ordering more than the available stock returns `422`.
+
+### Report (admin)
+
+| Method | Endpoint | Auth |
+|---|---|---|
+| GET | `/admin/reports/top-products?from=2026-11-01&to=2026-11-30` | Admin |
+
+Returns the top 5 products by quantity sold in the date range (cancelled orders excluded).
+
+### Payment webhook
+
+| Method | Endpoint | Auth |
+|---|---|---|
+| POST | `/webhooks/payment` | `X-Signature` header |
+
+```json
+{ "transaction_id": "txn_1001", "order_id": 5, "amount": "809.72" }
+```
+
+`X-Signature` must be the HMAC-SHA256 of the raw request body using `PAYMENT_WEBHOOK_SECRET`:
+
+```bash
+php -r "echo hash_hmac('sha256', '{\"transaction_id\":\"txn_1001\",\"order_id\":5,\"amount\":\"809.72\"}', 'your-secret');"
+```
+
+- Wrong or missing signature → `401`
+- Valid → order marked `paid`
+- Same `transaction_id` again → `200`, nothing changes
+
+In Postman, set the collection variable `webhook_secret` to the same value as `PAYMENT_WEBHOOK_SECRET`; the request signs itself.
+
+### Status codes
+
+| Code | When |
+|---|---|
+| 200 / 201 | Success / created |
+| 401 | Not logged in, or invalid webhook signature |
+| 403 | Not allowed (wrong role, or someone else's order) |
+| 404 | Resource not found |
+| 422 | Validation error, not enough stock, wrong webhook amount |
+
+Errors return JSON: `{ "message": "...", "errors": { ... } }` (`errors` only on 422).
+
+---
+
+## Scheduled command
+
+```bash
+php artisan orders:cancel-pending   # also runs every minute via the scheduler
+```
+
+Cancels pending orders older than 30 minutes and puts their stock back.
+
+In production, add one cron entry:
+
+```
+* * * * * cd /path-to-project && php artisan schedule:run >> /dev/null 2>&1
+```
+
+---
+
+Design choices, possible improvements and AI tools used: see [NOTES.md](NOTES.md).
