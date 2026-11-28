@@ -80,4 +80,43 @@ class OrderService
             return $order->load('items.product');
         });
     }
+
+    public function cancelPendingOlderThan(int $minutes): int
+    {
+        $cancelled = 0;
+
+        Order::query()
+            ->where('status', OrderStatus::PENDING)
+            ->where('created_at', '<', now()->subMinutes($minutes))
+            ->chunkById(100, function ($orders) use (&$cancelled) {
+                foreach ($orders as $order) {
+                    if ($this->cancel($order)) {
+                        $cancelled++;
+                    }
+                }
+            });
+
+        return $cancelled;
+    }
+
+    public function cancel(Order $order): bool
+    {
+        return DB::transaction(function () use ($order) {
+            $order = Order::query()->lockForUpdate()->find($order->id);
+
+            if ($order->status !== OrderStatus::PENDING) {
+                return false;
+            }
+
+            foreach ($order->items as $item) {
+                Product::withTrashed()
+                    ->whereKey($item->product_id)
+                    ->increment('stock_quantity', $item->quantity);
+            }
+
+            $order->update(['status' => OrderStatus::CANCELLED]);
+
+            return true;
+        });
+    }
 }
