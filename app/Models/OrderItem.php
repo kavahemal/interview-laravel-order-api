@@ -32,7 +32,7 @@ class OrderItem extends Model
         return $this->belongsTo(Order::class);
     }
 
-    // withTrashed: a soft-deleted product must still show on old orders.
+    // show on old orders.
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class)->withTrashed();
