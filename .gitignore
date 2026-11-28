@@ -25,3 +25,7 @@ yarn-error.log
 # Local AI / planning files
 /CLAUDE.md
 /.claude
+
+# Postman local workspace
+/.postman
+/postman
