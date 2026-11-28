@@ -6,7 +6,8 @@
     "variable": [
         { "key": "base_url", "value": "http://127.0.0.1:8000/api" },
         { "key": "token", "value": "" },
-        { "key": "product_id", "value": "1" }
+        { "key": "product_id", "value": "1" },
+        { "key": "order_id", "value": "1" }
     ],
     "auth": {
         "type": "bearer",
@@ -224,6 +225,80 @@
                             { "key": "Accept", "value": "application/json" }
                         ],
                         "url": "{{base_url}}/admin/products/{{product_id}}"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Orders (Customer)",
+            "item": [
+                {
+                    "name": "Place Order",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "if (pm.response.code === 201) {",
+                                    "    pm.collectionVariables.set('order_id', pm.response.json().data.id);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"items\": [\n        { \"product_id\": 1, \"quantity\": 2 },\n        { \"product_id\": 2, \"quantity\": 1 }\n    ]\n}"
+                        },
+                        "url": "{{base_url}}/orders"
+                    }
+                },
+                {
+                    "name": "My Orders",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const orders = pm.response.json().data || [];",
+                                    "if (orders.length) {",
+                                    "    pm.collectionVariables.set('order_id', orders[0].id);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/orders?page=1",
+                            "host": ["{{base_url}}"],
+                            "path": ["orders"],
+                            "query": [
+                                { "key": "page", "value": "1" }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "View Order",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/orders/{{order_id}}"
                     }
                 }
             ]
